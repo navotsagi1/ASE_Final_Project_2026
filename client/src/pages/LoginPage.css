@@ -28,3 +28,13 @@
     margin-bottom: 0;
     text-align: center;
 }
+
+.select-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.select-field select {
+    padding: 0.7rem;
+}

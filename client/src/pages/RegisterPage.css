@@ -1,0 +1,20 @@
+.register-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.register-form button {
+    padding: 0.75rem;
+    cursor: pointer;
+}
+
+.select-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.select-field select {
+    padding: 0.7rem;
+}
