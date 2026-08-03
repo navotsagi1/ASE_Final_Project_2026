@@ -1,8 +1,17 @@
+import { Link } from "react-router-dom";
+
+import AuthCard from "../components/AuthCard.jsx";
+
 function RegisterPage() {
     return (
-        <main>
-            <h1>Register</h1>
-        </main>
+        <AuthCard title="Register">
+            <p>The registration form will be added next.</p>
+
+            <p className="auth-link">
+                Already have an account?{" "}
+                <Link to="/">Login</Link>
+            </p>
+        </AuthCard>
     );
 }
 
