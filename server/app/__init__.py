@@ -4,8 +4,8 @@ from sqlalchemy import text
 
 load_dotenv()
 
-from .config import Config
-from .extensions import db, migrate
+from app.config import Config
+from app.extensions import db, migrate
 
 
 def create_app() -> Flask:
@@ -16,8 +16,8 @@ def create_app() -> Flask:
 
     db.init_app(app)
 
+    from app import models  # noqa: F401
 
-    from app import models 
     migrate.init_app(app, db)
 
     @app.get("/api/health")
