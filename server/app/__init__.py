@@ -6,6 +6,7 @@ load_dotenv()
 
 from app.config import Config
 from app.extensions import db, migrate
+from app.routes.auth import auth_bp
 
 
 def create_app() -> Flask:
@@ -16,9 +17,13 @@ def create_app() -> Flask:
 
     db.init_app(app)
 
-    from app import models  # noqa: F401
+    # Import models so SQLAlchemy/Alembic discovers them
+    from app import models
 
     migrate.init_app(app, db)
+
+    # Register API blueprints
+    app.register_blueprint(auth_bp)
 
     @app.get("/api/health")
     def health_check():

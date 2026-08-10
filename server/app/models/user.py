@@ -8,6 +8,7 @@ from app.extensions import db
 class User(db.Model):
     __tablename__ = "users"
 
+    # +====== Data Columns ======+
     id = db.Column(
         db.Integer,
         primary_key=True,
@@ -41,6 +42,9 @@ class User(db.Model):
         default=lambda: datetime.now(timezone.utc),
     )
 
+
+
+    # +====== Class Methods ======+
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 
