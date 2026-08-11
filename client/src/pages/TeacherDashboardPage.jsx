@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import {
     createCourse,
-    getTeacherCourses,
+    getCourses,
+    enrollStudent,
 } from "../api/courseApi.js";
 
 
@@ -17,11 +18,14 @@ function TeacherDashboardPage() {
     const [courses, setCourses] = useState([]);
     const [message, setMessage] = useState("");
 
+    const [selectedCourseId, setSelectedCourseId] = useState("");
+    const [studentEmail, setStudentEmail] = useState("");
+
 
     useEffect(() => {
         async function loadCourses() {
             try {
-                const data = await getTeacherCourses();
+                const data = await getCourses();
                 setCourses(data);
             } catch (error) {
                 setMessage(error.message);
@@ -59,6 +63,35 @@ function TeacherDashboardPage() {
             setMessage(
                 `Course "${course.name}" created successfully.`
             );
+        } catch (error) {
+            setMessage(error.message);
+        }
+    }
+
+
+    async function handleEnrollStudent(event) {
+        event.preventDefault();
+
+        if (!selectedCourseId) {
+            setMessage("Please select a course.");
+            return;
+        }
+
+        if (!studentEmail.trim()) {
+            setMessage("Student email is required.");
+            return;
+        }
+
+        try {
+            setMessage("");
+
+            await enrollStudent(
+                selectedCourseId,
+                studentEmail.trim()
+            );
+
+            setMessage("Student enrolled successfully.");
+            setStudentEmail("");
         } catch (error) {
             setMessage(error.message);
         }
@@ -132,10 +165,6 @@ function TeacherDashboardPage() {
                         Create course
                     </button>
                 </form>
-
-                {message && (
-                    <p>{message}</p>
-                )}
             </section>
 
 
@@ -176,7 +205,9 @@ function TeacherDashboardPage() {
                                         <button
                                             type="button"
                                             onClick={() =>
-                                                navigate(`/courses/${course.id}`)
+                                                navigate(
+                                                    `/courses/${course.id}`
+                                                )
                                             }
                                         >
                                             Open
@@ -188,6 +219,70 @@ function TeacherDashboardPage() {
                     </table>
                 )}
             </section>
+
+
+            <section>
+                <h2>Enroll Student</h2>
+
+                <form onSubmit={handleEnrollStudent}>
+                    <div>
+                        <label htmlFor="enrollment-course">
+                            Course
+                        </label>
+
+                        <select
+                            id="enrollment-course"
+                            value={selectedCourseId}
+                            onChange={(event) =>
+                                setSelectedCourseId(
+                                    event.target.value
+                                )
+                            }
+                            required
+                        >
+                            <option value="">
+                                Select course
+                            </option>
+
+                            {courses.map((course) => (
+                                <option
+                                    key={course.id}
+                                    value={course.id}
+                                >
+                                    {course.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="student-email">
+                            Student email
+                        </label>
+
+                        <input
+                            id="student-email"
+                            type="email"
+                            value={studentEmail}
+                            onChange={(event) =>
+                                setStudentEmail(
+                                    event.target.value
+                                )
+                            }
+                            required
+                        />
+                    </div>
+
+                    <button type="submit">
+                        Enroll student
+                    </button>
+                </form>
+            </section>
+
+
+            {message && (
+                <p>{message}</p>
+            )}
         </main>
     );
 }

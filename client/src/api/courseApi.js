@@ -21,7 +21,7 @@ export async function createCourse(courseData) {
 
 
 // +=============== Get Courses ===============+
-export async function getTeacherCourses() {
+export async function getCourses() {
     const response = await fetch("/api/courses", {
         method: "GET",
         credentials: "include",
@@ -32,6 +32,34 @@ export async function getTeacherCourses() {
     if (!response.ok) {
         throw new Error(
             data.error || "Failed to load courses"
+        );
+    }
+
+    return data;
+}
+
+
+
+
+// +=============== Enroll ===============+
+export async function enrollStudent(courseId, email) {
+    const response = await fetch(
+        `/api/courses/${courseId}/enroll`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            credentials: "include",
+            body: JSON.stringify({ email }),
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            data.error || "Failed to enroll student"
         );
     }
 
