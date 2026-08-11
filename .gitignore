@@ -8,8 +8,12 @@ server/__pycache__/
 **/__pycache__/
 *.pyc
 
+
+
+
 # ---------- Environment ----------
 .env
+server /.env
 
 # ---------- OS ----------
 .DS_Store

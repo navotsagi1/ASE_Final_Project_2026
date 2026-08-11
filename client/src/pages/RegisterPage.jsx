@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import AuthCard from "../components/AuthCard.jsx";
 import FormField from "../components/FormField.jsx";
-import { useAuth } from "../context/AuthContext.jsx";
+import { registerUser } from "../api/authApi.js";
 
 import "./RegisterPage.css";
 
@@ -15,10 +15,9 @@ function RegisterPage() {
     const [role, setRole] = useState("student");
     const [message, setMessage] = useState("");
 
-    const { login } = useAuth();
     const navigate = useNavigate();
 
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
         event.preventDefault();
 
         if (
@@ -43,19 +42,19 @@ function RegisterPage() {
             return;
         }
 
-        const temporaryUser = {
-            id: 1,
-            fullName: fullName.trim(),
-            email: email.trim(),
-            role,
-        };
+        try {
+            setMessage("");
 
-        login(temporaryUser);
+            await registerUser({
+                full_name: fullName.trim(),
+                email: email.trim(),
+                password,
+                role,
+            });
 
-        if (role === "teacher") {
-            navigate("/teacher");
-        } else {
-            navigate("/student");
+            navigate("/");
+        } catch (error) {
+            setMessage(error.message);
         }
     }
 
@@ -79,7 +78,9 @@ function RegisterPage() {
                     name="email"
                     type="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) =>
+                        setEmail(event.target.value)
+                    }
                     required
                 />
 
@@ -118,15 +119,23 @@ function RegisterPage() {
                             setRole(event.target.value)
                         }
                     >
-                        <option value="student">Student</option>
-                        <option value="teacher">Teacher</option>
+                        <option value="student">
+                            Student
+                        </option>
+                        <option value="teacher">
+                            Teacher
+                        </option>
                     </select>
                 </div>
 
-                <button type="submit">Create account</button>
+                <button type="submit">
+                    Create account
+                </button>
 
                 {message && (
-                    <p className="form-message">{message}</p>
+                    <p className="form-message">
+                        {message}
+                    </p>
                 )}
             </form>
 
@@ -139,3 +148,4 @@ function RegisterPage() {
 }
 
 export default RegisterPage;
+

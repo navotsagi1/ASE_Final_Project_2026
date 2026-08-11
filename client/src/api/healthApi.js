@@ -1,0 +1,11 @@
+export async function getHealthStatus() {
+    const response = await fetch("/api/health");
+
+    if (!response.ok) {
+        throw new Error(
+            `Health request failed with status ${response.status}`
+        );
+    }
+
+    return response.json();
+}
