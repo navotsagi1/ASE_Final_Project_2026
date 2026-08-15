@@ -6,9 +6,15 @@ import { useAuth } from "../context/AuthContext.jsx";
 import {
     createAnswerOption,
     createQuestion,
-    getQuestions,
     deleteQuestion,
+    getQuestions,
 } from "../api/questionApi.js";
+
+import {
+    getAssessmentSubmissions,
+    getMySubmission,
+    submitAssessment,
+} from "../api/submissionApi.js";
 
 
 function AssessmentPage() {
@@ -24,19 +30,72 @@ function AssessmentPage() {
         useState("multiple_choice");
     const [points, setPoints] = useState(1);
 
+    const [answers, setAnswers] = useState({});
+    const [submissionResult, setSubmissionResult] =
+        useState(null);
+
+    const [submissions, setSubmissions] = useState([]);
+
 
     useEffect(() => {
-        async function loadQuestions() {
+        async function loadAssessmentData() {
             try {
-                const data = await getQuestions(assessmentId);
-                setQuestions(data);
+                setMessage("");
+
+                const questionData =
+                    await getQuestions(assessmentId);
+
+                setQuestions(questionData);
+
+                if (currentUser?.role === "student") {
+                    const submissionData =
+                        await getMySubmission(assessmentId);
+
+                    if (submissionData.submitted) {
+                        const savedSubmission =
+                            submissionData.submission;
+
+                        const savedAnswers = {};
+
+                        savedSubmission.answers.forEach(
+                            (answer) => {
+                                savedAnswers[
+                                    answer.question_id
+                                ] = {
+                                    question_id:
+                                        answer.question_id,
+                                    selected_option_id:
+                                        answer.selected_option_id,
+                                    text_answer:
+                                        answer.text_answer,
+                                };
+                            }
+                        );
+
+                        setAnswers(savedAnswers);
+                        setSubmissionResult(
+                            savedSubmission
+                        );
+                    }
+                }
+
+                if (currentUser?.role === "teacher") {
+                    const submissionData =
+                        await getAssessmentSubmissions(
+                            assessmentId
+                        );
+
+                    setSubmissions(submissionData);
+                }
             } catch (error) {
                 setMessage(error.message);
             }
         }
 
-        loadQuestions();
-    }, [assessmentId]);
+        if (currentUser) {
+            loadAssessmentData();
+        }
+    }, [assessmentId, currentUser]);
 
 
     async function handleCreateQuestion(event) {
@@ -69,7 +128,9 @@ function AssessmentPage() {
             setQuestionType("multiple_choice");
             setPoints(1);
 
-            setMessage("Question created successfully.");
+            setMessage(
+                "Question created successfully."
+            );
         } catch (error) {
             setMessage(error.message);
         }
@@ -91,12 +152,15 @@ function AssessmentPage() {
         );
 
         try {
+            setMessage("");
+
             const option = await createAnswerOption(
                 questionId,
                 {
                     text: text.trim(),
                     is_correct: isCorrect,
-                    position: question.options.length + 1,
+                    position:
+                        question.options.length + 1,
                 }
             );
 
@@ -136,6 +200,65 @@ function AssessmentPage() {
 
             setMessage(
                 "Question deleted successfully."
+            );
+        } catch (error) {
+            setMessage(error.message);
+        }
+    }
+
+
+    function handleMultipleChoiceAnswer(
+        questionId,
+        optionId
+    ) {
+        setAnswers((currentAnswers) => ({
+            ...currentAnswers,
+
+            [questionId]: {
+                question_id: questionId,
+                selected_option_id: optionId,
+            },
+        }));
+    }
+
+
+    function handleShortAnswer(
+        questionId,
+        text
+    ) {
+        setAnswers((currentAnswers) => ({
+            ...currentAnswers,
+
+            [questionId]: {
+                question_id: questionId,
+                text_answer: text,
+            },
+        }));
+    }
+
+
+    async function handleSubmitAssessment(event) {
+        event.preventDefault();
+
+        if (Object.keys(answers).length !== questions.length) {
+            setMessage(
+                "Please answer every question before submitting."
+            );
+            return;
+        }
+
+        try {
+            setMessage("");
+
+            const result = await submitAssessment(
+                assessmentId,
+                Object.values(answers)
+            );
+
+            setSubmissionResult(result);
+
+            setMessage(
+                "Assessment submitted successfully."
             );
         } catch (error) {
             setMessage(error.message);
@@ -240,14 +363,40 @@ function AssessmentPage() {
 
                 {questions.length === 0 ? (
                     <p>No questions yet.</p>
+                ) : currentUser.role === "student" ? (
+                    <form
+                        onSubmit={handleSubmitAssessment}
+                    >
+                        {questions.map((question) => (
+                            <StudentQuestion
+                                key={question.id}
+                                question={question}
+                                answer={
+                                    answers[question.id]
+                                }
+                                onMultipleChoice={
+                                    handleMultipleChoiceAnswer
+                                }
+                                onShortAnswer={
+                                    handleShortAnswer
+                                }
+                                disabled={
+                                    submissionResult !== null
+                                }
+                            />
+                        ))}
+
+                        {!submissionResult && (
+                            <button type="submit">
+                                Submit Assessment
+                            </button>
+                        )}
+                    </form>
                 ) : (
                     questions.map((question) => (
                         <QuestionCard
                             key={question.id}
                             question={question}
-                            isTeacher={
-                                currentUser.role === "teacher"
-                            }
                             onAddOption={handleAddOption}
                             onDeleteQuestion={
                                 handleDeleteQuestion
@@ -258,15 +407,193 @@ function AssessmentPage() {
             </section>
 
 
+            {currentUser.role === "student" &&
+                submissionResult && (
+                    <section>
+                        <h2>Submission</h2>
+
+                        <p>
+                            Submitted successfully.
+                        </p>
+
+                        <p>
+                            Score:{" "}
+                            {submissionResult.score}
+                        </p>
+
+                        <p>
+                            Short-answer questions may
+                            still require teacher grading.
+                        </p>
+
+                        {submissionResult.submitted_at && (
+                            <p>
+                                Submitted:{" "}
+                                {new Date(
+                                    submissionResult.submitted_at
+                                ).toLocaleString()}
+                            </p>
+                        )}
+                    </section>
+                )}
+
+
+            {currentUser.role === "teacher" && (
+                <section>
+                    <h2>Submissions</h2>
+
+                    {submissions.length === 0 ? (
+                        <p>No submissions yet.</p>
+                    ) : (
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Email</th>
+                                    <th>Score</th>
+                                    <th>Submitted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {submissions.map(
+                                    (submission) => (
+                                        <tr
+                                            key={
+                                                submission.id
+                                            }
+                                        >
+                                            <td>
+                                                {
+                                                    submission
+                                                        .student
+                                                        .full_name
+                                                }
+                                            </td>
+
+                                            <td>
+                                                {
+                                                    submission
+                                                        .student
+                                                        .email
+                                                }
+                                            </td>
+
+                                            <td>
+                                                {
+                                                    submission.score
+                                                }
+                                            </td>
+
+                                            <td>
+                                                {submission
+                                                    .submitted_at
+                                                    ? new Date(
+                                                          submission.submitted_at
+                                                      ).toLocaleString()
+                                                    : "—"}
+                                            </td>
+
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/submissions/${submission.id}`
+                                                        )
+                                                    }
+                                                >
+                                                    Open
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    )
+                                )}
+                            </tbody>
+                        </table>
+                    )}
+                </section>
+            )}
+
+
             {message && <p>{message}</p>}
         </main>
     );
 }
 
 
+function StudentQuestion({
+    question,
+    answer,
+    onMultipleChoice,
+    onShortAnswer,
+    disabled,
+}) {
+    return (
+        <article>
+            <h3>
+                {question.position}. {question.text}
+            </h3>
+
+            <p>
+                {question.points} point
+                {question.points !== 1 ? "s" : ""}
+            </p>
+
+
+            {question.question_type ===
+                "multiple_choice" && (
+                <div>
+                    {question.options.map((option) => (
+                        <label key={option.id}>
+                            <input
+                                type="radio"
+                                name={`question-${question.id}`}
+                                value={option.id}
+                                checked={
+                                    answer?.selected_option_id ===
+                                    option.id
+                                }
+                                onChange={() =>
+                                    onMultipleChoice(
+                                        question.id,
+                                        option.id
+                                    )
+                                }
+                                disabled={disabled}
+                            />
+
+                            {option.text}
+                        </label>
+                    ))}
+                </div>
+            )}
+
+
+            {question.question_type ===
+                "short_answer" && (
+                <textarea
+                    value={
+                        answer?.text_answer || ""
+                    }
+                    onChange={(event) =>
+                        onShortAnswer(
+                            question.id,
+                            event.target.value
+                        )
+                    }
+                    disabled={disabled}
+                    placeholder="Enter your answer"
+                />
+            )}
+        </article>
+    );
+}
+
+
 function QuestionCard({
     question,
-    isTeacher,
     onAddOption,
     onDeleteQuestion,
 }) {
@@ -301,17 +628,14 @@ function QuestionCard({
                 {question.points !== 1 ? "s" : ""}
             </p>
 
-
-            {isTeacher && (
-                <button
-                    type="button"
-                    onClick={() =>
-                        onDeleteQuestion(question.id)
-                    }
-                >
-                    Delete question
-                </button>
-            )}
+            <button
+                type="button"
+                onClick={() =>
+                    onDeleteQuestion(question.id)
+                }
+            >
+                Delete question
+            </button>
 
 
             {question.question_type ===
@@ -323,56 +647,50 @@ function QuestionCard({
                                 <li key={option.id}>
                                     {option.text}
 
-                                    {isTeacher &&
-                                        option.is_correct && (
-                                            <strong>
-                                                {" "}
-                                                (Correct)
-                                            </strong>
-                                        )}
+                                    {option.is_correct && (
+                                        <strong>
+                                            {" "}
+                                            (Correct)
+                                        </strong>
+                                    )}
                                 </li>
                             )
                         )}
                     </ul>
 
-
-                    {isTeacher && (
-                        <form
-                            onSubmit={
-                                handleOptionSubmit
+                    <form
+                        onSubmit={handleOptionSubmit}
+                    >
+                        <input
+                            type="text"
+                            placeholder="Answer option"
+                            value={optionText}
+                            onChange={(event) =>
+                                setOptionText(
+                                    event.target.value
+                                )
                             }
-                        >
+                            required
+                        />
+
+                        <label>
                             <input
-                                type="text"
-                                placeholder="Answer option"
-                                value={optionText}
+                                type="checkbox"
+                                checked={isCorrect}
                                 onChange={(event) =>
-                                    setOptionText(
-                                        event.target.value
+                                    setIsCorrect(
+                                        event.target.checked
                                     )
                                 }
-                                required
                             />
 
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    checked={isCorrect}
-                                    onChange={(event) =>
-                                        setIsCorrect(
-                                            event.target.checked
-                                        )
-                                    }
-                                />
+                            Correct answer
+                        </label>
 
-                                Correct answer
-                            </label>
-
-                            <button type="submit">
-                                Add option
-                            </button>
-                        </form>
-                    )}
+                        <button type="submit">
+                            Add option
+                        </button>
+                    </form>
                 </>
             )}
 
